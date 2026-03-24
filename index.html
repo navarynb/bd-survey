@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nava Project Scout — BD Response Evaluation</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg-secondary: #f7f6f3;
+    --bg-tertiary: #f0ede8;
+    --text: #1a1a1a;
+    --text-secondary: #6b6b6b;
+    --text-tertiary: #9a9a9a;
+    --border: rgba(0,0,0,0.12);
+    --border-strong: rgba(0,0,0,0.22);
+    --blue: #185FA5;
+    --blue-light: #E6F1FB;
+    --blue-mid: #378ADD;
+    --blue-text: #0C447C;
+    --teal: #0F6E56;
+    --teal-light: #E1F5EE;
+    --teal-text: #085041;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --bg-secondary: #2c2c2e;
+      --bg-tertiary: #3a3a3c;
+      --text: #f2f2f7;
+      --text-secondary: #aeaeb2;
+      --text-tertiary: #636366;
+      --border: rgba(255,255,255,0.1);
+      --border-strong: rgba(255,255,255,0.2);
+      --blue-light: #0c447c;
+      --blue-text: #B5D4F4;
+      --teal-light: #085041;
+      --teal-text: #9FE1CB;
+    }
+  }
+
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; }
+
+  /* ── TOP BAR ── */
+  .topbar { background: var(--bg); border-bottom: 0.5px solid var(--border); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .topbar-title { font-size: 14px; font-weight: 500; color: var(--text); }
+  .topbar-meta { font-size: 12px; color: var(--text-secondary); }
+  .progress-wrap { display: flex; align-items: center; gap: 10px; }
+  .progress-dots { display: flex; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); transition: background 0.2s; }
+  .dot.done { background: var(--teal); }
+  .dot.active { background: var(--blue-mid); }
+
+  /* ── QUERY HEADER ── */
+  .query-header { padding: 16px 24px 12px; background: var(--bg-secondary); border-bottom: 0.5px solid var(--border); }
+  .query-label { font-size: 11px; font-weight: 500; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+  .query-text { font-size: 15px; font-weight: 500; color: var(--text); }
+
+  /* ── SPLIT PANEL ── */
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: calc(100vh - 220px); min-height: 400px; }
+  .panel { display: flex; flex-direction: column; border-right: 0.5px solid var(--border); overflow: hidden; }
+  .panel:last-child { border-right: none; }
+  .panel-header { padding: 10px 16px; background: var(--bg-secondary); border-bottom: 0.5px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .panel-label { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+  .panel-tag { font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 500; }
+  .tag-r1 { background: var(--blue-light); color: var(--blue-text); }
+  .tag-r2 { background: var(--teal-light); color: var(--teal-text); }
+  .panel-body { flex: 1; overflow-y: auto; padding: 16px; }
+  .panel-body { font-size: 13px; line-height: 1.7; color: var(--text); }
+  .r-section-header { font-size: 14px; font-weight: 500; color: var(--text); margin: 14px 0 4px; }
+  .r-section-header:first-child { margin-top: 0; }
+  .r-meta-block { background: var(--bg-secondary); border-left: 2px solid var(--border-strong); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 8px 12px; margin: 8px 0; }
+  .r-meta-row { display: flex; gap: 6px; font-size: 12px; line-height: 1.6; }
+  .r-meta-key { font-weight: 500; color: var(--text); white-space: nowrap; flex-shrink: 0; }
+  .r-meta-val { color: var(--text-secondary); }
+  .r-kv-line { font-size: 13px; margin: 2px 0; }
+  .r-kv-key { font-weight: 500; color: var(--text); }
+  .r-kv-val { color: var(--text-secondary); }
+  .r-bullet { display: flex; gap: 8px; margin: 2px 0; font-size: 13px; }
+  .r-bullet-dot { color: var(--text-tertiary); flex-shrink: 0; margin-top: 1px; }
+  .r-body { font-size: 13px; margin: 2px 0; color: var(--text); }
+  .r-flag { background: var(--bg-tertiary); border-left: 2px solid #EF9F27; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 6px 10px; margin: 6px 0; font-size: 12px; color: var(--text-secondary); }
+  .r-divider { border: none; border-top: 0.5px solid var(--border); margin: 10px 0; }
+
+  /* ── RATING STRIP ── */
+  .rating-strip { border-top: 0.5px solid var(--border); background: var(--bg); padding: 14px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .rating-col { padding: 0 12px; border-right: 0.5px solid var(--border); }
+  .rating-col:last-child { border-right: none; }
+  .rating-col-header { font-size: 11px; font-weight: 500; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+  .rating-rows { display: flex; flex-direction: column; gap: 8px; }
+  .rating-row { display: flex; align-items: center; gap: 10px; }
+  .rating-row-label { font-size: 12px; color: var(--text-secondary); width: 160px; flex-shrink: 0; }
+  .stars { display: flex; gap: 3px; }
+  .star { width: 22px; height: 22px; cursor: pointer; border: none; background: none; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--border-strong); transition: color 0.1s; line-height: 1; }
+  .star:hover, .star.lit { color: #EF9F27; }
+  .star-group:hover .star { color: #EF9F27; }
+  .star-group .star:hover ~ .star { color: var(--border-strong); }
+
+  /* ── COMPARISON ROW ── */
+  .compare-row { border-top: 0.5px solid var(--border); background: var(--bg-secondary); padding: 12px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .compare-label { font-size: 12px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
+  .pref-btns { display: flex; gap: 8px; }
+  .pref-btn { padding: 6px 14px; font-size: 12px; font-weight: 500; border: 0.5px solid var(--border-strong); border-radius: 20px; cursor: pointer; background: var(--bg); color: var(--text); transition: all 0.15s; }
+  .pref-btn:hover { background: var(--bg-tertiary); }
+  .pref-btn.sel-r1 { background: var(--blue-light); border-color: var(--blue-mid); color: var(--blue-text); }
+  .pref-btn.sel-r2 { background: var(--teal-light); border-color: var(--teal); color: var(--teal-text); }
+  .pref-btn.sel-none { background: var(--bg-tertiary); border-color: var(--border-strong); }
+  .notes-input { flex: 1; min-width: 200px; padding: 6px 10px; font-size: 12px; font-family: inherit; color: var(--text); background: var(--bg); border: 0.5px solid var(--border-strong); border-radius: var(--radius-sm); resize: none; height: 34px; }
+  .notes-input:focus { outline: none; border-color: var(--blue-mid); }
+
+  /* ── NAV ── */
+  .nav-row { border-top: 0.5px solid var(--border); background: var(--bg); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .nav-btn { padding: 8px 20px; font-size: 13px; font-weight: 500; border: 0.5px solid var(--border-strong); border-radius: var(--radius-sm); cursor: pointer; background: var(--bg); color: var(--text); transition: all 0.15s; }
+  .nav-btn:hover { background: var(--bg-secondary); }
+  .nav-btn:disabled { opacity: 0.35; cursor: default; }
+  .nav-btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .nav-btn.primary:hover { background: var(--blue-text); }
+  .nav-status { font-size: 12px; color: var(--text-tertiary); }
+
+  /* ── RESULTS SCREEN ── */
+  .results-screen { padding: 32px 24px; max-width: 800px; margin: 0 auto; }
+  .results-screen h2 { font-size: 18px; font-weight: 500; margin-bottom: 6px; }
+  .results-screen p { font-size: 13px; color: var(--text-secondary); margin-bottom: 24px; }
+  .result-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .result-card-title { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+  .result-card-query { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; }
+  .result-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+  .score-col { background: var(--bg-secondary); border-radius: var(--radius-sm); padding: 10px 12px; }
+  .score-col-label { font-size: 11px; font-weight: 500; margin-bottom: 6px; }
+  .score-col-label.r1 { color: var(--blue-text); }
+  .score-col-label.r2 { color: var(--teal-text); }
+  .score-row { display: flex; justify-content: space-between; font-size: 12px; padding: 2px 0; }
+  .score-row span:first-child { color: var(--text-secondary); }
+  .score-row span:last-child { font-weight: 500; }
+  .pref-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; margin-bottom: 6px; }
+  .pref-badge.r1 { background: var(--blue-light); color: var(--blue-text); }
+  .pref-badge.r2 { background: var(--teal-light); color: var(--teal-text); }
+  .pref-badge.none { background: var(--bg-tertiary); color: var(--text-secondary); }
+  .notes-display { font-size: 12px; color: var(--text-secondary); font-style: italic; margin-top: 4px; }
+  .export-btn { padding: 10px 24px; font-size: 13px; font-weight: 500; background: var(--blue); color: #fff; border: none; border-radius: var(--radius-sm); cursor: pointer; margin-top: 8px; }
+  .export-btn:hover { background: var(--blue-text); }
+  .final-q { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .final-q label { font-size: 13px; font-weight: 500; display: block; margin-bottom: 10px; }
+  .final-q select, .final-q textarea { width: 100%; padding: 8px 10px; font-size: 13px; font-family: inherit; color: var(--text); background: var(--bg-secondary); border: 0.5px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .final-q textarea { resize: vertical; min-height: 72px; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+const QUERIES = [
+  {
+    label: "Query 1",
+    query: "What has Nava delivered for CMS and what were the measurable outcomes?",
+    r1: `Nava has delivered multiple high-impact modernization initiatives for the Centers for Medicare & Medicaid Services (CMS), focusing on data infrastructure, cost reduction through cloud consolidation, and reducing administrative burden for providers and beneficiaries.
+
+Below are the key projects and their measurable outcomes as documented in the Project Index:
+
+Medicare Payment System Modernization (MPSM) Data 2.0
+Nava provides a data platform of services and APIs that translate and stream data between legacy Medicare mainframes and the cloud.
+Data Scale: The system ingests and streams an average of 20 million claims each day.
+Cumulative Impact: To date, the platform has successfully processed over four billion claims, making previously "locked" legacy data accessible 24/7 to modern applications.
+Efficiency: Unifies underlying data tools to increase security assurance and cost-effectiveness for Application Development Organizations (ADOs).
+Source: 1.1 Project Scope
+
+MPSM EDI Gateway Consolidation
+Nava is consolidating seven independent, Medicare Administrative Contractor (MAC)-managed Electronic Data Interchange (EDI) gateways into a single centralized cloud service.
+Cost Reduction: Projected to reduce CMS operational costs by 80%, dropping from $14M/year to ~$2M/year by December 2026.
+Infrastructure Efficiency: Consolidating from 7 independent gateways to 1 centralized service, reducing points of failure and simplifying compliance monitoring.
+Future Readiness: Established the foundation for real-time claims processing via the Medicare Adjudication Portal (MAP).
+Source: 1.2 Project Impact
+
+Hospital Quality Reporting (HEAT)
+Awarded in June 2025, this project supports the system used by over 14,000 hospital facilities to report quality data.
+Reach: Supports 14,000+ facilities and approximately 20,000 QualityNet portal users.
+Anticipated Outcomes: Targets include a zero-disruption transition and reduced provider burden through the adoption of FHIR (Fast Healthcare Interoperability Resources) standards.
+Source: 1.2 Project Impact
+
+Income Verification as a Service (IVaaS)
+Formerly "Facing Financial Shock," this initiative prototypes shared services for income verification across Medicaid and SNAP.
+Objective: Address the $60 billion/year in unclaimed benefits across the top five federal programs.
+Collaboration: Partnering with CMS, USDS, and agencies in Arizona, Louisiana, Illinois, NYC, and Massachusetts to reduce administrative hurdles for the one-quarter of eligible people who currently receive no help during financial shocks.
+Source: 1.1 Project Scope
+
+MPSM CCEM Modernization
+Focused on the Centralized Claims Enrollment and Maintenance (CCEM) system.
+Foundational Delivery: Completed a comprehensive discovery phase assessing "Build, Buy, Migrate, or Carve-out" options.
+Technical Outcome: Successfully deployed modular infrastructure on AWS using Terraform IaC, establishing the path to move CCEM from seven distributed installations to a centralized cloud environment.
+Source: 1.2 Project Impact`,
+    r2: `CMS Past Performance — Deliverables & Measurable Outcomes
+Four distinct CMS engagements surfaced with varying levels of outcome data. Ranked by completeness and proposal utility.
+
+PROJECT: CMS Quality Payment Program (QPP) — MIPS Architecture
+AGENCY: Centers for Medicare & Medicaid Services
+CONTRACT VALUE: Not recorded in Index — historical project, verify in Salesforce
+PERIOD OF PERFORMANCE: 2016–2017 (completed)
+CPARS RATING: Not recorded
+
+WHY IT MATCHES: This is Nava's most metrics-rich CMS story. The largest Medicare modernization effort in history by scope, with hard numbers on participation, payments, and developer ecosystem. If any CMS past performance goes in a proposal, this is your anchor.
+MEASURABLE OUTCOMES:
+91% eligible clinician participation in Year 1, exceeding CMS's stated goal of 90%
+Enabled $178 billion in annual Medicare payments
+500+ active members in the developer community
+Consolidated three legacy quality reporting programs (PQRS, VBM, EHR) into a single platform
+Program serves 34 million+ Medicare beneficiaries annually
+TECH STACK: API-first architecture, Submissions API, developer sandbox environments, interactive documentation
+SOURCES: → Confluence: 1.2 Project Impact → Salesforce: Not cross-referenced — contract value unverified
+WHO TO ASK: This is a 2016-2017 project; verify who the originating PM/program lead was before citing in a proposal.
+FOLLOW-UP QUESTION: Confirm whether Nava was prime or sub — verify before citing in a submission.
+
+PROJECT: CMS MPSM Data Modernization 2.0 (DMOD 2.0)
+AGENCY: Centers for Medicare & Medicaid Services / MPSM Program
+CONTRACT NUMBER: 75FCMC19A0010:75FCMC23F0001
+PERIOD OF PERFORMANCE: Award July 2023; Option Year 2 active July 2025
+CPARS RATING: Not recorded
+
+WHY IT MATCHES: Nava's most operationally active CMS data modernization engagement with the most specific current metrics.
+MEASURABLE OUTCOMES:
+Over 4 billion Medicare claims ingested and streamed to the cloud to date
+Approximately 20 million claims processed daily through real-time pipelines
+100% API uptime maintained across all production APIs (target was 99.9%)
+Kafka infrastructure costs reduced from ~$16,200/month to ~$2,250/month — an 86% reduction
+RDA-API storage reduced from 10.6TB to 1.7TB (8.9TB reduction)
+API latency well under SLA: RDA API at 6ms (target <50ms)
+SOURCES: → Confluence: 1.2 Project Impact → Salesforce: Not cross-referenced — contract value unverified
+WHO TO ASK: Ben Holmes is listed as Project Manager (CL) in FHP program documentation.
+
+PROJECT: CMS MPSM DMOD EDI Gateway
+PERIOD OF PERFORMANCE: FY26 option year active
+PROGRAM HEALTH: Green (3/3) as of January–February 2026
+
+MEASURABLE OUTCOMES (projected, in progress):
+Projected 80% operational cost reduction — from $14M/year to approximately $2M/year — by December 2026
+IMPORTANT FLAG: Most of these outcomes are projected, not realized. Do not cite these as achieved results in a proposal without confirming current status with the delivery team.
+
+PROJECT: CMS MPSM CCEM
+PERIOD OF PERFORMANCE: Base Year September 2025 – July 2026 (active)
+PROGRAM HEALTH: Green (3/3) as of January–February 2026
+
+FLAG: This one has essentially no hard outcome numbers. Useful for capability demonstration but can't carry a past performance narrative on its own.
+
+What was NOT found / honest gaps:
+QPP and DMOD 2.0 have no verified contract values in the Index. If you're using these for a threshold-based past performance submission, you need Salesforce confirmation before building a proposal narrative around them.
+The CMS portfolio is heavily MPSM-concentrated. If the opportunity requires breadth across CMS program areas (Medicaid, Marketplace, CMMI), the Index doesn't currently reflect that well.`
+  },
+  {
+    label: "Query 2",
+    query: "Find examples of Nava improving veteran-facing digital services with quantifiable impact",
+    r1: `Nava has a demonstrated history of improving veteran-facing digital services with measurable success in areas ranging from appeals processing to content accessibility. Below are key examples of these improvements and their quantifiable impacts as documented in the Project Index.
+
+VA Caseflow: Modernizing the Appeals Process
+Between 2016 and 2022, Nava developed the Caseflow product suite to modernize the VA's legacy appeals system, transitioning it from a paper-heavy process to a streamlined digital workflow.
+Reduced Error Rates: Improved data validation during appeals transfers from the VBA to the BVA, reducing the data error rate from 40.6% to 1.8% (a 95.6% improvement).
+Increased Decision Volume: Contributed to a record-breaking year in 2019, where the VA processed over 90,000 appeals decisions.
+Virtual Hearing Capacity: Launched a virtual tele-hearings platform in May 2020 in response to COVID-19. By September 2021, the program achieved an 82% virtual hearing rate.
+User Adoption: Achieved a 90%+ voluntary adoption rate among VA attorneys and judges for the Caseflow "Reader" tool.
+Efficiency: Automated email notifications for hearings, reducing staff administrative time by 10–15 minutes per hearing.
+Sources: 1.5 Workstreams Overview, 5.3 BD Asset Index
+
+VA.gov CMS Migration: Content Strategy and Reach
+Nava led the migration and modernization of the VA.gov Content Management System (2018–2020), focusing on human-centered design and plain language to help veterans find information more effectively.
+Information Density & Clarity: Reduced the number of facility pages from 300 to 40 (an 87% reduction) and total word count from 350,000 to 46,000 (an 87% reduction) by implementing plain language standards.
+Scale of Impact: Created templates for 1,380 VA health care facilities nationwide, supporting over 2,000 VA content authors and serving more than 10 million veterans who access VA.gov.
+Research Depth: Conducted 76 moderated research sessions and gathered over 800 survey responses from veterans and caregivers to inform the redesign.
+Source: 4.2 Artifacts (Shareable)
+
+VA Automated Benefits: Contention Classification
+Ongoing work (starting July 2023) focuses on the "Contention Classification" for Form 21-526EZ (Disability Compensation), using data science to improve how veterans describe their conditions.
+Targeted Accuracy: The project maintains a 95%+ classification accuracy for VA-recognized conditions.
+Structured Data Selection: Current efforts aim to increase the structured data selection rate from a baseline of 55% toward a target of 65%+, which directly enables faster downstream automated claims processing.
+Source: 1.5 Workstreams Overview`,
+    r2: `Veteran-Facing Digital Services — Quantifiable Impact
+Four projects with real numbers. Ranked by strength of quantitative evidence.
+
+PROJECT: VA Automated Benefits — Toxic Exposure
+AGENCY: VA OCTO / Veterans Benefits Administration
+
+WHY IT LEADS THE LIST: This is the single best combination of mission-level impact and specific, defensible metrics in the VA portfolio. The numbers are concrete, the before/after comparison is clean, and the beneficiary population ties directly to PACT Act work.
+MEASURABLE OUTCOMES:
+Processing time reduced from 80–100 days to 3–6 days for eligible claims (90%+ reduction) for claims not requiring exams
+Processing time reduced to 25–35 days for exam-required claims (60%+ improvement)
+70% of submitted conditions can now be automatically classified (up from ~0% with manual-only processing)
+65% of Veterans now select conditions from autosuggestions (up 10 percentage points from legacy 55%)
+Usability success rate for free-text condition entry: 100% (up from 50% with legacy design)
+5,000+ cumulative Veteran waiting days saved per quarter
+Program scale: supports delivery of $142.9 billion in annual disability benefits to 6.2 million people
+KEY IMPACT STATEMENT (proposal-ready): "We automated conditions classification and redesigned the conditions submission experience so that VA could process eligible disability claims in 3–6 days instead of 80–100 days, saving Veterans over 5,000 days of waiting per quarter."
+
+PROJECT: VA Caseflow — Appeals Modernization
+PERIOD OF PERFORMANCE: December 2016 – January 2022 (completed)
+AWARDS/RECOGNITION: FedHealthIT 2020 Innovation Award, FCW Rising Stars (2018), Congressional commendation
+
+MEASURABLE OUTCOMES:
+Appeals backlog reduced by 50% in approximately one year — first reduction in 11 years
+Data error rate reduced from 40.6% to 1.8% (95.6% improvement)
+90,000+ appeals decisions processed in 2019 — all-time record for BVA
+90%+ voluntary adoption rate among eligible VA staff (Caseflow Reader)
+82% of all hearings conducted virtually by September 2021
+KEY IMPACT STATEMENT (proposal-ready): "We built the Caseflow product suite to help VA staff process appeals more efficiently, reducing the appeals backlog by 50% — the first reduction in 11 years — and enabling 90,000+ decisions in 2019, an all-time record."
+
+PROJECT: VA.gov CMS Migration
+PERIOD OF PERFORMANCE: October 2018 – April 2020 (completed)
+
+MEASURABLE OUTCOMES:
+87% reduction in facility site page count (300 → 40 pages)
+87% reduction in content volume (350,000 → 46,000 words)
+~890 research participants directly informed design
+Templates deployed to all 1,380 VA health care facilities
+10 million+ Veterans accessing VA.gov for benefits information
+
+PROJECT: VA Automated Benefits Delivery — Apps (ABD Apps)
+CONTRACT VALUE: $7.5M | SOURCE: Confluence confirmed
+PRIME/SUB: Prime: Agile6; Sub: Nava PBC
+
+HONEST LIMITATION: The headline metric — "increased structured data selection from 55% to 65%" — is a target, not a result. Don't cite it as an achieved outcome. The Toxic Exposure project has the same 65% selection rate as a confirmed outcome. If you're writing a proposal, use that one.
+
+Summary assessment:
+Use Toxic Exposure first — most compelling before/after numbers, PACT Act relevance.
+Use Caseflow second — scale of impact and external validation, Congressional commendation.
+Don't lead with ABD Apps for quantifiable impact — its numbers are operational, not outcome-based.`
+  },
+  {
+    label: "Query 3",
+    query: "What state-level benefits modernization work has Nava done and what were the results?",
+    r1: `Nava has partnered with several states to modernize benefits delivery systems, including Paid Family and Medical Leave (PFML), SNAP, and Medicaid. These projects focus on improving processing speed, reducing administrative burden, and enhancing the claimant experience.
+
+Massachusetts Paid Family and Medical Leave (MA PFML)
+Since 2019, Nava has served as the prime contractor for the Commonwealth of Massachusetts, designing and building the first cloud-native digital service in the state's history.
+Work Performed: Developed the paidleave.mass.gov portal, including claimant and employer portals and an API integration layer with the FINEOS claims processing system.
+Measurable Results:
+Rapid Launch: Met an aggressive 13-month legislative deadline to launch on January 1, 2021.
+Scale of Impact: As of 2026, the program has paid out over $3 billion in benefits and supported nearly 500,000 unique applicants.
+User Efficiency: Simplified a complex application process so that most users can complete it in just 15 minutes.
+Initial Growth: In the first six months alone, the system processed over 48,000 claims totaling $167 million.
+Sources: 1.1 Project Scope, Paid Family and Medical Leave
+
+Vermont Integrated Benefits (Document Uploader)
+Between 2018 and 2020, Nava worked with the Vermont Agency of Human Services (AHS) to pilot and scale a digital document uploader.
+Work Performed: Built an MVP Document Uploader to streamline eligibility determination for health care and financial benefit programs.
+Measurable Results:
+Reduced Determination Time: The pilot reduced the "Days to Determination" from a baseline of 8 days to 4.7 days (a 41% improvement).
+Submission Speed: Time from document request to submission dropped from 1.5 days to 0.96 days.
+Program Scale: Successfully scaled the tool to support 37 different benefit programs.
+Source: Past Experience at Nava (Slide 32)
+
+Pennsylvania & Maryland SNAP Modernization
+Nava developed an Intelligent Document Processing (IDP) tool to address high payment error rates and manual verification burdens.
+Work Performed (PA): Built an IDP solution for the State of Pennsylvania to verify submitted documents for SNAP.
+Expansion (MD): Currently applying these IDP solutions to help the State of Maryland's SNAP and Medicaid programs verify documents required for work requirements.
+Anticipated Results: The goal is to reduce SNAP Payment Error Rates and clarify scope for future benefits integration.
+Source: BEN-157: Crosswalk MD PBIF proposal with PA IDP functionality
+
+Alaska Medicaid Eligibility Modernization
+Beginning in August 2025, Nava is working with the Alaska Department of Health to modernize its eligibility platform.
+Work Performed: Migrating Medicaid eligibility categories off legacy mainframes into a modular system.
+Targeted Outcomes:
+Accelerated Determinations: Transitioning to rules-driven assessments to reduce processing delays.
+Casework Automation: Implementing API integrations to minimize manual data entry and system switching for eligibility technicians.
+Source: 1.1 Project Scope`,
+    r2: `State-Level Benefits Modernization — Results
+Six state projects surfaced. Portfolio spans paid leave (MA, MN, MD), unemployment insurance (NJ), Medicaid eligibility (AK), and SNAP/Medicaid work verification (MD PBIF). Ranked by strength of quantitative evidence.
+
+PROJECT: Massachusetts Paid Family and Medical Leave (MA PFML)
+CONTRACT VALUE: $66,490,058 (original contract, Dec 2019 – Sep 2023) | SOURCE: Confluence confirmed
+PRIME/SUB: Prime
+CPARS: Average CSAT 76.5% | SOURCE: Confluence confirmed
+
+MEASURABLE OUTCOMES:
+$3 billion+ in benefits paid to Massachusetts workers since January 2021 launch
+~500,000 unique applicants served since launch
+171,219 total applications processed in FY 2023, covering 97,640 individuals
+~$800M paid to ~140,000 claimants in FY 2023 alone
+76.5% average CSAT score (ongoing)
+~15 minutes average application completion time for most users
+Application available in 5 languages
+4.6 million covered workers and 150,000+ employers across the Commonwealth
+First 48,000 claims processed with $167M paid in the first six months
+Built in 13 months during a pandemic, while the administering agency was being simultaneously formed
+KEY IMPACT STATEMENT: "We designed, built, and launched Massachusetts' Paid Family and Medical Leave digital service in just 13 months so that workers could access paid leave at critical life moments, which resulted in more than $3 billion in benefits paid to nearly 500,000 unique applicants since January 2021."
+FOLLOW-UP QUESTION: Ask whether the $3B figure is from a DFML report or internal Nava case study — evaluators will want a citable source.
+
+PROJECT: New Jersey Unemployment Insurance Modernization
+PERIOD OF PERFORMANCE: May 20, 2022 – May 19, 2026 (OP2 through May 2026)
+
+MEASURABLE OUTCOMES:
+UI application filing time reduced from hours to 17–27 minutes through human-centered redesign
+Entire modernization phase delivered within the $3M budget with no overruns
+Zero service downtime throughout migration via phased rollouts (10% → 25% → 100%)
+AI used to analyze COBOL code, surfacing decades of undocumented business logic to accelerate migration
+FLAG: The $3M figure may be a task order or phase value, not the full contract. Verify before citing.
+
+PROJECT: Maryland FAMLI
+CONTRACT VALUE: NTE $15.6M | SOURCE: Confluence confirmed
+PRIME/SUB: Co-prime with Fearless
+
+HONEST FLAG: Pre-launch — no beneficiary outcome numbers yet. Every quantitative figure here is a target or projected capacity. Do not cite these as achieved outcomes.
+
+PROJECT: Alaska IES / IEP — Medicaid Eligibility Modernization
+HARD NUMBERS STATUS: Timeliness metrics, automation coverage, and manual touchpoint counts are all listed as "TBD — baseline validation in progress." Don't use this project for a quantified outcomes argument.
+
+Cross-cutting observations:
+The state portfolio has a clear narrative spine: MA PFML built the proof of concept, NJ UI demonstrated modernization without disruption, and MD FAMLI + MN PFML are the scale plays.
+The biggest gap: contract values are inconsistently recorded. MA PFML is the only one with a confirmed TCV in the Index.`
+  },
+  {
+    label: "Query 4",
+    query: "Find projects where Nava worked on identity verification or login infrastructure",
+    r1: `Nava has worked on identity verification and login infrastructure across several federal and state projects, focusing on secure access, interoperability, and reducing user friction.
+
+VA Caseflow (Identity & API Security)
+As part of modernizing the VA's appeals process (2016–2022), Nava built secure infrastructure to ensure veterans and VA staff could safely access sensitive records.
+Work Performed: Developed the Appeals Status API, which integrated with the VA's central identity provider (ID.me and DS Logon) to allow veterans to track their appeals securely on VA.gov and the VA flagship mobile app.
+Outcome: Enabled secure, real-time access for over 100,000 unique veterans per month to view their appeal status without manual intervention from VA staff.
+Internal Access: Built a secure authentication layer for the Caseflow product suite, ensuring that judges and attorneys had role-based access to the "eFolder," which contains millions of sensitive veteran records.
+Source: 1.5 Workstreams Overview
+
+CMS Income Verification as a Service (IVaaS)
+This project (2023–Present) prototypes shared infrastructure for verifying applicant identity and financial eligibility across multiple benefit programs.
+Work Performed: Developing a "verification-as-a-service" model that allows state agencies (Medicaid and SNAP) to verify an applicant's identity and income against federal and third-party data sources.
+Infrastructure Goal: Building a reusable API layer that reduces the need for applicants to repeatedly log in or upload the same identity documents to different state and federal portals.
+Collaboration: Working with USDS and CMS to establish standards for identity and data exchange that can be scaled across multiple states (e.g., Louisiana, Michigan, and others).
+Source: 1.1 Project Scope
+
+Massachusetts Paid Family and Medical Leave (MA PFML)
+Nava built the end-to-end digital service for Massachusetts, which required a robust and secure login infrastructure for both citizens and employers.
+Work Performed: Integrated the Mass.gov identity provider (Logingov/Azure AD B2C) into the claimant portal. This allowed for secure multi-factor authentication (MFA) to protect sensitive medical and financial data.
+Outcome: Successfully managed secure logins and identity verification for 500,000+ unique applicants and thousands of Massachusetts employers.
+Fraud Prevention: Implemented identity-checking milestones within the application flow to reduce the risk of fraudulent claims while maintaining a 15-minute average completion time for legitimate users.
+Source: 1.1 Project Scope
+
+Alaska Integrated Eligibility System (IES)
+Starting in 2025, Nava is modernizing Alaska's Medicaid eligibility system, which includes upgrading how users and staff access the platform.
+Work Performed: Designing a modern identity and access management (IAM) strategy to replace legacy mainframe login protocols. This includes creating a "single sign-on" (SSO) experience for eligibility technicians who previously had to maintain separate credentials for multiple legacy systems.
+Targeted Outcome: Reducing "context switching" and login fatigue for state staff, which is a primary driver of administrative delays in benefit processing.
+Source: 1.1 Project Scope`,
+    r2: `Identity Verification & Login Infrastructure — Search Results
+Three distinct tiers: dedicated identity projects, authentication infrastructure ownership, and identity touchpoints embedded in benefits delivery projects.
+
+PROJECT: Login.gov In-Person Proofing (IPP)
+AGENCY: GSA / Technology Transformation Services (TTS)
+CONTRACT VEHICLE: GSA TOTAL BPA; Prime: Fearless; Sub: Nava PBC
+PERIOD OF PERFORMANCE: May 2022 – May 2025 (completed, 3 years)
+
+WHY IT LEADS: This is Nava's most specialized and documented identity work. Squarely in the identity verification domain — not a benefits project that happens to touch auth.
+MEASURABLE OUTCOMES:
+13,000+ individuals successfully completed in-person identity proofing by February 2024
+Scaled from 7 pilot Post Office locations to 18,000+ nationwide in under 6 months (2,570x expansion)
+~90,000 authentication transactions per week across Login.gov identity verification integrations
+4 million+ identity verification transactions per year across the Login.gov platform
+10.96% improvement in proofing success rates for Texas residents via targeted ID number hint text A/B test
+Expanded from 2 initial partner agencies (VA, RRB) to General Availability for all Login.gov partners (April 2024)
+Biometric comparison (selfie) MVP delivered to staging, supporting Login.gov's NIST IAL2 certification path
+FOLLOW-UP QUESTION: Ask whether Nava can independently cite the 13,000 verifications and 18,000 Post Office locations as past performance, or whether those belong to Fearless as prime. This is a meaningful distinction for CPARS and past performance references.
+
+PROJECT: CMS SPOC — Scalable Login System (SLS) / Task Area 4 (Access)
+AGENCY: CMS / Web and Emerging Technologies Group (WETG)
+CONTRACT VALUE: $43,263,486.24 (FFP, 5 years) | SOURCE: Confluence confirmed
+PRIME/SUB: Prime
+PERIOD OF PERFORMANCE: April 26, 2024 – April 25, 2029 (OY1 exercised; active)
+
+WHY IT RANKS HERE: Nava as prime, owning the authentication and identity management stack for HealthCare.gov and Medicare.gov. This is not adjacent identity work; it's direct ownership of production identity infrastructure at federal scale.
+MEASURABLE OUTCOMES:
+SLS manages 30M+ user accounts across HealthCare.gov
+Handles ~50,000 authentication requests per minute during Open Enrollment peak
+Serves 80+ million beneficiaries across the platform
+Current scope includes phishing-resistant MFA (passkeys), Login.gov integration for Medicare.gov
+Multi-CSP identity verification for Medicare.gov launched March 2026 (ID.me, Login.gov)
+TECH STACK: SLS (custom), SLS Gateway, SLSx, OAuth 2.0/OIDC, Login.gov federation, AWS GovCloud (FedRAMP High), passkeys/WebAuthn
+
+Cross-portfolio identity touchpoints (from Knowledge Base):
+MA PFML: MyMassGov/Socure for authentication + identity proofing
+NJ UI: ID.me for identity verification + USPS in-person proofing integration
+Alaska IES/IEP: IBM Security Verify Access + Alaska Connect SSO integration
+OPM Healthcare & Insurance: Phishing-resistant MFA implementation
+
+Cross-cutting observations:
+The portfolio spans the full identity stack — building authentication infrastructure from scratch (SLS), maintaining it at 30M+ account scale (SPOC), building and scaling identity proofing as a standalone product (Login.gov IPP).
+SPOC is the cleanest story for formal past performance because Nava is prime on a confirmed $43M contract.`
+  },
+  {
+    label: "Query 5",
+    query: "What contracts has Nava held with the IRS and what did we deliver?",
+    r1: `Nava has held two primary contracts with the Internal Revenue Service (IRS) through the Focus-Nava Joint Venture (JV), both centered on accelerating the agency's digital transformation and institutionalizing modern delivery practices.
+
+1. IRS Beacons (Digital Delivery Initiatives)
+This was a high-visibility, 6-month initiative (August 2024 – February 2025) designed to demonstrate modern digital practices through "beacon" projects that provided immediate taxpayer value.
+Contract Number: 2023H2-24-C-00047
+What Nava Delivered:
+Digital Maturity Assessment: A comprehensive review of the IRS's current digital capabilities and leadership engagement.
+Beacon Selection & Delivery: Identification and acceleration of specific "beacons," including ITIN Digitization (Taxpayer Services) and the Corporate Tax Journey (Compliance).
+Strategic Deliverables: Financial modeling for digital services and a final report with recommendations for sustaining transformation momentum.
+Measurable Outcomes: Established a repeatable digital delivery model and quantified user and cost benefits for the selected beacons.
+Source: 1.1 Project Scope
+
+2. IRS Strategic Digital Transformation Support
+This contract (active as of 2024–2026) provides executive-level strategic guidance to the IRS Chief Information Officer (CIO) to embed modern methodologies across the agency.
+Contract Vehicle: Award ID 2032H524C00088
+What Nava is Delivering:
+Governance & Strategy: Developing governance structures to identify, prioritize, and track work delivered through the IRS digital roadmap.
+Capacity Building: Building leadership and staff capability to execute transformation initiatives independently, including the development of "communities of practice."
+Operational Enablement: Identifying new approaches to turn traditional blockers (like procurement and hiring) into enablers for agile delivery.
+Infrastructure Strategy: Creating a technology architecture strategy that supports repeatable delivery while managing legacy technical risks.
+Source: 1.1 Project Scope
+
+Key Partners
+On both initiatives, Nava worked through the Focus Nava JV I LLC in partnership with Public Digital and DotVector, with oversight from the U.S. Digital Service (USDS).`,
+    r2: `Nava's IRS Contracts
+Two contracts, both held through the Focus-Nava JV I LLC joint venture, both under the same executive sponsor, sequenced deliberately — Beacons first to prove the model, Strategic Advisory Support second to institutionalize it.
+
+CONTRACT 1: IRS Digital Delivery Initiatives ("Beacons")
+Contract Number: 2023H2-24-C-00047
+Contract Type: Firm fixed price
+Prime: Focus Nava JV I LLC | Partners: Public Digital, DotVector
+Period of Performance: August 16, 2024 – February 15, 2025 (6 months, completed)
+COR: John Lesmerises | Executive Sponsor: Merici Vinton, Senior Advisor to the Commissioner
+
+What was delivered — 11 contracted deliverables, all accepted on time:
+D1 - Selection of the Beacons — Oct 16, 2024
+D2 - Digital Maturity Assessment (presented to Commissioner and Chiefs) — Oct 16, 2024
+D3 - First draft of transformation vision and living roadmap — Oct 16, 2024
+D4 - Dynamic financial model for beacon areas — Nov 16, 2024
+D5 - Proof-of-concept delivery pipeline — Nov 16, 2024
+D6 - Discovery report and service maps (per beacon) — Dec 16, 2024
+D7 - Beacon prototype iterations — Jan 16, 2025
+D8 - Final transformation vision and living roadmap — Feb 15, 2025
+D9 - Working prototype (ITIN Digital W-7) — Feb 15, 2025
+D10 - Summary user and impact report with final financial models — Feb 15, 2025
+D11 - Final report and transformation recommendations — Feb 15, 2025
+
+Beacon 1 — ITIN Digitization (Taxpayer Services):
+Working Digital W-7 prototype, deployed and tested with Certified Acceptance Agents (CAAs) — including in-person testing in Austin, TX
+End-to-end service mapping, discovery report, source code and technical documentation
+Migration roadmap for transitioning the prototype to IRS production
+
+Beacon 2 — Compliance (Corporate Tax Journey):
+End-to-end service mapping of the Corporate Tax compliance journey
+Discovery report, user research with IRS Compliance staff
+Service design recommendations
+
+Digital Maturity Assessment:
+First comprehensive IRS Digital Maturity Assessment — presented to the Commissioner and Chiefs in October 2024
+
+CONTRACT 2: IRS Strategic Advisory Support
+Contract Number: 2032H524C00088
+Contract Value: $3,658,026.40 total; $1,791,686.40 obligated | SOURCE: Confirmed
+Period of Performance: September 27, 2024 – September 26, 2026 (active)
+Client Organization: IRS Chief Information Officer
+
+What's been delivered to date (active contract, January 2026 update):
+IRS Digital Strategy finalized — unified vision and actionable roadmap for the Commissioner and Chiefs
+Governance structure proposals including the Digital Delivery Group
+Knowledge transfer and coaching sessions with IRS leadership and staff
+
+A few things to note:
+The relationship is continuous and deliberate. Beacons ended February 2025; Strategic Advisory started September 2024 — they overlapped by design. Same executive sponsor, same JV vehicle, same team.
+The prime/sub question is clean here. Focus-Nava JV I LLC is prime on both contracts. Nava has direct standing for past performance purposes — no attribution complications.
+Contract value gap: The Beacons contract value isn't confirmed in the Index. Check Salesforce before citing both numbers in the same proposal.`
+  }
+];
+
+const DIMS = [
+  { id: 'format', label: 'Format & presentation', lo: 'Hard to read', hi: 'Very easy to read' },
+  { id: 'speed', label: 'Speed to useful info', lo: 'Had to hunt', hi: 'Immediately clear' },
+  { id: 'usable', label: 'Likelihood to use in proposals', lo: 'Would not use', hi: 'Would definitely use' }
+];
+
+let state = {
+  current: 0,
+  phase: 'survey',
+  responses: QUERIES.map(() => ({
+    r1: { format: 0, speed: 0, usable: 0 },
+    r2: { format: 0, speed: 0, usable: 0 },
+    prefer: null,
+    notes: ''
+  })),
+  final: { overallPref: '', frequency: '', openFeedback: '' }
+};
+
+function starHTML(qIdx, resp, dim, current) {
+  let html = `<div class="star-group" style="display:flex;gap:3px;">`;
+  for (let i = 1; i <= 5; i++) {
+    html += `<button class="star${current >= i ? ' lit' : ''}" onclick="rate(${qIdx},'${resp}','${dim}',${i})" title="${i}">${current >= i ? '★' : '☆'}</button>`;
+  }
+  html += `</div>`;
+  return html;
+}
+
+function rate(qIdx, resp, dim, val) {
+  state.responses[qIdx][resp][dim] = val;
+  render();
+}
+
+function setPref(qIdx, val) {
+  state.responses[qIdx].prefer = val;
+  render();
+}
+
+function setNotes(qIdx, val) {
+  state.responses[qIdx].notes = val;
+}
+
+function setFinal(key, val) {
+  state.final[key] = val;
+}
+
+function prev() {
+  if (state.current > 0) { state.current--; render(); }
+}
+
+function next() {
+  if (state.current < QUERIES.length - 1) { state.current++; render(); }
+  else { state.phase = 'final'; render(); }
+}
+
+function finish() {
+  state.phase = 'results';
+  render();
+}
+
+function exportCSV() {
+  let rows = [['Query','Response 1 Format','Response 1 Speed','Response 1 Usable','Response 2 Format','Response 2 Speed','Response 2 Usable','Preference','Notes']];
+  state.responses.forEach((r, i) => {
+    rows.push([
+      `"${QUERIES[i].query}"`,
+      r.r1.format, r.r1.speed, r.r1.usable,
+      r.r2.format, r.r2.speed, r.r2.usable,
+      r.prefer || '',
+      `"${(r.notes||'').replace(/"/g,'""')}"`
+    ]);
+  });
+  rows.push([]);
+  rows.push([`"Overall preference"`, `"${state.final.overallPref}"`]);
+  rows.push([`"Usage frequency"`, `"${state.final.frequency}"`]);
+  rows.push([`"Open feedback"`, `"${(state.final.openFeedback||'').replace(/"/g,'""')}"`]);
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'bd_survey_results.csv';
+  a.click();
+}
+
+const META_KEYS = ['PROJECT','AGENCY','CONTRACT VALUE','CONTRACT NUMBER','CONTRACT VEHICLE','CONTRACT TYPE','PERIOD OF PERFORMANCE','PRIME/SUB','CPARS','CPARS RATING','COR','TECH STACK','SOURCES','SOURCE','WHO TO ASK','FOLLOW-UP QUESTION','STATUS','PRIME','PARTNERS','PROGRAM HEALTH'];
+const KV_KEYS = ['Data Scale','Cumulative Impact','Efficiency','Cost Reduction','Infrastructure Efficiency','Future Readiness','Reach','Anticipated Outcomes','Work Performed','Measurable Results','Measurable Outcomes','Rapid Launch','Scale of Impact','User Efficiency','Initial Growth','Reduced Determination Time','Submission Speed','Program Scale','Targeted Accuracy','Structured Data Selection','Key Impact Statement','KEY IMPACT STATEMENT','WHY IT MATCHES','WHY IT LEADS','WHY IT RANKS','WHY IT RANKS HIGH','WHY IT RANKS SECOND','WHY IT LEADS THE LIST','WHY IT RANKS HERE','WHY IT\'S INCLUDED','WHY IT\'S HERE','WHY IT\'S FIRST','WHY IT\'S NOTED','Capabilities Demonstrated','CAPABILITIES DEMONSTRATED','Measurable Outcomes','MEASURABLE OUTCOMES','HONEST FLAG','HONEST LIMITATION','FLAG','IMPORTANT FLAG','Objective','Collaboration','Infrastructure Goal'];
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function formatResponse(text) {
+  const lines = text.split('\n');
+  let html = '';
+  let metaBuf = [];
+
+  function flushMeta() {
+    if (!metaBuf.length) return;
+    html += `<div class="r-meta-block">`;
+    metaBuf.forEach(({k,v}) => {
+      html += `<div class="r-meta-row"><span class="r-meta-key">${escHtml(k)}:</span><span class="r-meta-val">${escHtml(v)}</span></div>`;
+    });
+    html += `</div>`;
+    metaBuf = [];
+  }
+
+  lines.forEach(raw => {
+    const line = raw.trimEnd();
+    const trimmed = line.trim();
+    if (!trimmed) { flushMeta(); html += `<div style="height:6px"></div>`; return; }
+
+    // META KEYS — PROJECT:, AGENCY:, CONTRACT VALUE: etc
+    const metaMatch = META_KEYS.find(k => {
+      const re = new RegExp('^' + k.replace('/','\/') + '\\s*:', 'i');
+      return re.test(trimmed);
+    });
+    if (metaMatch) {
+      const colonIdx = trimmed.indexOf(':');
+      const val = trimmed.slice(colonIdx + 1).trim();
+      metaBuf.push({ k: trimmed.slice(0, colonIdx), v: val });
+      return;
+    }
+
+    flushMeta();
+
+    // ALL CAPS LINES → section header (min 4 chars, not a KV line)
+    if (/^[A-Z][A-Z\s\/\-\&\(\)\.]{3,}$/.test(trimmed) && !trimmed.includes(':')) {
+      html += `<div class="r-section-header">${escHtml(trimmed)}</div>`;
+      return;
+    }
+
+    // FLAG / HONEST FLAG / IMPORTANT FLAG lines
+    if (/^(FLAG|HONEST FLAG|IMPORTANT FLAG|HONEST LIMITATION):/i.test(trimmed)) {
+      const colonIdx = trimmed.indexOf(':');
+      html += `<div class="r-flag"><strong>${escHtml(trimmed.slice(0,colonIdx))}:</strong> ${escHtml(trimmed.slice(colonIdx+1).trim())}</div>`;
+      return;
+    }
+
+    // KV lines — "Key Label: value" where key is a known label OR title-cased word(s)
+    const kvMatch = trimmed.match(/^([A-Z][A-Za-z\s\/\-\(\)\']{2,40}):\s+(.+)$/);
+    if (kvMatch) {
+      html += `<div class="r-kv-line"><span class="r-kv-key">${escHtml(kvMatch[1])}:</span> <span class="r-kv-val">${escHtml(kvMatch[2])}</span></div>`;
+      return;
+    }
+
+    // BULLET lines — start with -, –, •, or →
+    if (/^[-–•→]/.test(trimmed)) {
+      const content = trimmed.replace(/^[-–•→]\s*/,'');
+      // sub-bullet if line starts with spaces
+      const indent = line.search(/\S/);
+      const marginLeft = indent > 2 ? '16px' : '0';
+      html += `<div class="r-bullet" style="margin-left:${marginLeft}"><span class="r-bullet-dot">–</span><span>${escHtml(content)}</span></div>`;
+      return;
+    }
+
+    // SOURCE / SOURCES line
+    if (/^sources?:/i.test(trimmed)) {
+      const colonIdx = trimmed.indexOf(':');
+      html += `<div class="r-kv-line"><span class="r-kv-key">${escHtml(trimmed.slice(0,colonIdx))}:</span> <span class="r-kv-val">${escHtml(trimmed.slice(colonIdx+1).trim())}</span></div>`;
+      return;
+    }
+
+    // Numbered list
+    if (/^\d+[\.\)]\s/.test(trimmed)) {
+      html += `<div class="r-bullet"><span class="r-bullet-dot" style="min-width:16px">${escHtml(trimmed.match(/^\d+/)[0])}.</span><span>${escHtml(trimmed.replace(/^\d+[\.\)]\s/,''))}</span></div>`;
+      return;
+    }
+
+    // Default body text
+    html += `<div class="r-body">${escHtml(trimmed)}</div>`;
+  });
+
+  flushMeta();
+  return html;
+}
+
+function render() {
+  const app = document.getElementById('app');
+
+  if (state.phase === 'results') {
+    renderResults(app);
+    return;
+  }
+
+  if (state.phase === 'final') {
+    renderFinal(app);
+    return;
+  }
+
+  const q = QUERIES[state.current];
+  const r = state.responses[state.current];
+  const isLast = state.current === QUERIES.length - 1;
+
+  let dotsHTML = QUERIES.map((_, i) => {
+    let cls = 'dot';
+    if (i < state.current) cls += ' done';
+    else if (i === state.current) cls += ' active';
+    return `<div class="${cls}"></div>`;
+  }).join('');
+
+  let ratingColHTML = (resp, tag) => {
+    let label = resp === 'r1' ? 'Response 1' : 'Response 2';
+    let cls = resp === 'r1' ? 'r1' : 'r2';
+    return `
+      <div class="rating-col">
+        <div class="rating-col-header">${label} — rate this response</div>
+        <div class="rating-rows">
+          ${DIMS.map(d => `
+            <div class="rating-row">
+              <span class="rating-row-label">${d.label}</span>
+              ${starHTML(state.current, resp, d.id, r[resp][d.id])}
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+  };
+
+  let prefSel = r.prefer;
+
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="topbar-title">Nava Project Scout — BD Response Evaluation</div>
+      <div class="progress-wrap">
+        <div class="progress-dots">${dotsHTML}</div>
+        <div class="topbar-meta">${state.current + 1} of ${QUERIES.length}</div>
+      </div>
+    </div>
+
+    <div class="query-header">
+      <div class="query-label">${q.label}</div>
+      <div class="query-text">${q.query}</div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-label">Response 1</span>
+          <span class="panel-tag tag-r1">R1</span>
+        </div>
+        <div class="panel-body">${formatResponse(q.r1)}</div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-label">Response 2</span>
+          <span class="panel-tag tag-r2">R2</span>
+        </div>
+        <div class="panel-body">${formatResponse(q.r2)}</div>
+      </div>
+    </div>
+
+    <div class="rating-strip">
+      ${ratingColHTML('r1', 'tag-r1')}
+      ${ratingColHTML('r2', 'tag-r2')}
+    </div>
+
+    <div class="compare-row">
+      <span class="compare-label">Which would you use?</span>
+      <div class="pref-btns">
+        <button class="pref-btn${prefSel==='r1' ? ' sel-r1':''}" onclick="setPref(${state.current},'r1')">Response 1</button>
+        <button class="pref-btn${prefSel==='neither' ? ' sel-none':''}" onclick="setPref(${state.current},'neither')">No preference</button>
+        <button class="pref-btn${prefSel==='r2' ? ' sel-r2':''}" onclick="setPref(${state.current},'r2')">Response 2</button>
+      </div>
+      <input class="notes-input" type="text" placeholder="What made the difference? (optional)" value="${r.notes}" oninput="setNotes(${state.current}, this.value)">
+    </div>
+
+    <div class="nav-row">
+      <button class="nav-btn" onclick="prev()" ${state.current===0?'disabled':''}>Back</button>
+      <span class="nav-status">Scroll both panels independently to compare</span>
+      <button class="nav-btn primary" onclick="next()">${isLast ? 'Continue to final questions' : 'Next query'}</button>
+    </div>
+  `;
+}
+
+function renderFinal(app) {
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="topbar-title">Nava Project Scout — BD Response Evaluation</div>
+      <div class="topbar-meta">Final questions</div>
+    </div>
+    <div class="results-screen">
+      <h2>Two final questions</h2>
+      <p>Almost done. These help us understand context beyond individual queries.</p>
+
+      <div class="final-q">
+        <label>Overall, which response style would you prefer to use regularly in BD work?</label>
+        <select onchange="setFinal('overallPref', this.value)">
+          <option value="">— select —</option>
+          <option value="Response 1 style">Response 1 style</option>
+          <option value="Response 2 style">Response 2 style</option>
+          <option value="No preference">No preference</option>
+        </select>
+      </div>
+
+      <div class="final-q">
+        <label>How often do you currently search for past performance information?</label>
+        <select onchange="setFinal('frequency', this.value)">
+          <option value="">— select —</option>
+          <option>Daily</option>
+          <option>Several times a week</option>
+          <option>Once a week</option>
+          <option>A few times a month</option>
+          <option>Rarely</option>
+        </select>
+      </div>
+
+      <div class="final-q">
+        <label>What would make a past performance search tool most useful for your daily BD work?</label>
+        <textarea placeholder="Open answer — anything goes." oninput="setFinal('openFeedback', this.value)"></textarea>
+      </div>
+
+      <div class="nav-row" style="padding:0;margin-top:16px;">
+        <button class="nav-btn" onclick="state.phase='survey';state.current=QUERIES.length-1;render()">Back</button>
+        <button class="nav-btn primary" onclick="finish()">View my results</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderResults(app) {
+  const dimLabels = { format: 'Format', speed: 'Speed to info', usable: 'Proposal usability' };
+
+  let cardsHTML = state.responses.map((r, i) => {
+    let prefLabel = r.prefer === 'r1' ? 'Response 1' : r.prefer === 'r2' ? 'Response 2' : r.prefer === 'neither' ? 'No preference' : 'Not answered';
+    let prefClass = r.prefer === 'r1' ? 'r1' : r.prefer === 'r2' ? 'r2' : 'none';
+    let scoreRow = (dim) => `
+      <div class="score-row"><span>${dimLabels[dim]}</span><span>${r.r1[dim] || '—'} / 5</span></div>`;
+    let scoreRow2 = (dim) => `
+      <div class="score-row"><span>${dimLabels[dim]}</span><span>${r.r2[dim] || '—'} / 5</span></div>`;
+
+    return `
+      <div class="result-card">
+        <div class="result-card-title">${QUERIES[i].label}</div>
+        <div class="result-card-query">${QUERIES[i].query}</div>
+        <div class="result-scores">
+          <div class="score-col">
+            <div class="score-col-label r1">Response 1</div>
+            ${DIMS.map(d => scoreRow(d.id)).join('')}
+          </div>
+          <div class="score-col">
+            <div class="score-col-label r2">Response 2</div>
+            ${DIMS.map(d => scoreRow2(d.id)).join('')}
+          </div>
+        </div>
+        <span class="pref-badge ${prefClass}">Preferred: ${prefLabel}</span>
+        ${r.notes ? `<div class="notes-display">"${r.notes}"</div>` : ''}
+      </div>`;
+  }).join('');
+
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="topbar-title">Nava Project Scout — BD Response Evaluation</div>
+      <div class="topbar-meta">Results summary</div>
+    </div>
+    <div class="results-screen">
+      <h2>Evaluation complete</h2>
+      <p>All 5 queries reviewed. Export your results to share with the Delivery Knowledge team.</p>
+      ${cardsHTML}
+      <div class="final-q" style="margin-top:16px;">
+        <div style="font-size:13px;font-weight:500;margin-bottom:6px;">Overall preference</div>
+        <div style="font-size:13px;color:var(--text-secondary);">${state.final.overallPref || 'Not answered'}</div>
+      </div>
+      <div class="final-q">
+        <div style="font-size:13px;font-weight:500;margin-bottom:6px;">Usage frequency</div>
+        <div style="font-size:13px;color:var(--text-secondary);">${state.final.frequency || 'Not answered'}</div>
+      </div>
+      ${state.final.openFeedback ? `<div class="final-q"><div style="font-size:13px;font-weight:500;margin-bottom:6px;">Open feedback</div><div style="font-size:13px;color:var(--text-secondary);">${state.final.openFeedback}</div></div>` : ''}
+      <button class="export-btn" onclick="exportCSV()">Export results as CSV</button>
+    </div>
+  `;
+}
+
+render();
+</script>
+</body>
+</html>
